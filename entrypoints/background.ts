@@ -1,3 +1,3 @@
 export default defineBackground(() => {
-  console.log('Hello background!', { id: browser.runtime.id });
+  // Наступні кроки: chrome.alarms — оновлення погоди кожні 30 хв у фоні.
 });

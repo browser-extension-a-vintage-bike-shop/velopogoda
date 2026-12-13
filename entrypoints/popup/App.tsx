@@ -1,37 +1,139 @@
-import wxtLogo from '/wxt.svg';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MainScreen } from '../../components/screens/MainScreen';
+import { LoadingScreen } from '../../components/screens/LoadingScreen';
+import { ErrorScreen } from '../../components/screens/ErrorScreen';
+import { OnboardingScreen } from '../../components/screens/OnboardingScreen';
+import { SearchScreen, type GeoState } from '../../components/screens/SearchScreen';
+import { fetchWeatherWithRetry, type Place, type Weather } from '../../utils/weather';
+import { loadCachedWeather, loadPlace, loadRecent, pushRecent, savePlace, saveWeather, type RecentPlace } from '../../utils/storage';
+import { RECENT_LIMIT, REFRESH_AFTER_MS, STALE_AFTER_MS } from '../../utils/config';
+import { getPosition } from '../../utils/geolocation';
+import { reverseGeocode } from '../../utils/geocoding';
 
-import reactLogo from '@/assets/react.svg';
+type State =
+  | { screen: 'boot' }
+  | { screen: 'onboarding' }
+  | { screen: 'search'; back: (() => void) | null }
+  | { screen: 'loading'; place: Place }
+  | { screen: 'main'; weather: Weather; refreshing: boolean }
+  | { screen: 'error'; place: Place; cached: Weather | null };
 
-import './App.css';
+const samePlace = (a: Place, b: Place) => a.latitude === b.latitude && a.longitude === b.longitude;
 
-function App() {
-  const [count, setCount] = useState(0);
+export default function App() {
+  const [state, setState] = useState<State>({ screen: 'boot' });
+  const [geo, setGeo] = useState<GeoState>('idle');
+  const [recent, setRecent] = useState<RecentPlace[]>([]);
+  const inflight = useRef<AbortController | null>(null);
 
-  return (
-    <>
-      <div>
-        <a href="https://wxt.dev" target="_blank">
-          <img src={wxtLogo} className="logo" alt="WXT logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>WXT + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the WXT and React logos to learn more
-      </p>
-    </>
-  );
+  /** «Останній запит виграє»: новий запит скасовує попередній. */
+  const refresh = useCallback(async (place: Place, cached: Weather | null) => {
+    inflight.current?.abort();
+    const ctrl = new AbortController();
+    inflight.current = ctrl;
+
+    if (cached) setState({ screen: 'main', weather: cached, refreshing: true });
+    else setState({ screen: 'loading', place });
+
+    try {
+      const fresh = await fetchWeatherWithRetry(place, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      await saveWeather(fresh);
+      setState({ screen: 'main', weather: fresh, refreshing: false });
+    } catch {
+      if (ctrl.signal.aborted) return;
+      // Свіжих даних немає → кеш із банером; немає нічого → екран 05
+      if (cached) setState({ screen: 'main', weather: cached, refreshing: false });
+      else setState({ screen: 'error', place, cached: null });
+    }
+  }, []);
+
+  const choosePlace = useCallback(async (place: Place) => {
+    await savePlace(place);
+    await pushRecent(place, RECENT_LIMIT);
+    setGeo('idle');
+    const cached = await loadCachedWeather();
+    const usable = cached && samePlace(cached.place, place) && Date.now() - cached.fetchedAt < REFRESH_AFTER_MS ? cached : null;
+    if (usable) setState({ screen: 'main', weather: usable, refreshing: false });
+    else refresh(place, null);
+  }, [refresh]);
+
+  const openSearch = useCallback(async (back: (() => void) | null) => {
+    setRecent(await loadRecent());
+    setState({ screen: 'search', back });
+  }, []);
+
+  /** Геолокація: успіх → місто за координатами; відмова / закрите вікно / помилка → пошук вручну (02). */
+  const locateMe = useCallback(async (back: (() => void) | null) => {
+    setGeo('busy');
+    const res = await getPosition();
+    if (res.ok) {
+      const place = await reverseGeocode(res.latitude, res.longitude);
+      await choosePlace(place);
+      return;
+    }
+    setGeo(res.reason === 'unavailable' ? 'unavailable' : 'blocked');
+    await openSearch(back);
+  }, [choosePlace, openSearch]);
+
+  useEffect(() => {
+    (async () => {
+      const place = await loadPlace();
+      if (!place) { setState({ screen: 'onboarding' }); return; } // перше відкриття
+      const cached = await loadCachedWeather();
+      const usable = cached && samePlace(cached.place, place) ? cached : null;
+      if (usable && Date.now() - usable.fetchedAt < REFRESH_AFTER_MS) {
+        setState({ screen: 'main', weather: usable, refreshing: false });
+      } else {
+        refresh(place, usable);
+      }
+    })();
+    return () => inflight.current?.abort(); // закрили попап → запит перериваємо
+  }, [refresh]);
+
+  switch (state.screen) {
+    case 'boot':
+      return null;
+    case 'onboarding':
+      return (
+        <OnboardingScreen
+          busy={geo === 'busy'}
+          onAllowGeo={() => locateMe(() => setState({ screen: 'onboarding' }))}
+          onManual={() => openSearch(() => setState({ screen: 'onboarding' }))}
+        />
+      );
+    case 'search':
+      return (
+        <SearchScreen
+          recent={recent}
+          geo={geo}
+          onBack={state.back ?? undefined}
+          onPick={choosePlace}
+          onUseGeo={() => locateMe(state.back)}
+        />
+      );
+    case 'loading':
+      return <LoadingScreen place={state.place} />;
+    case 'error':
+      return (
+        <ErrorScreen
+          place={state.place}
+          onRetry={() => refresh(state.place, state.cached)}
+          onChangePlace={() => openSearch(() => setState(state))}
+        />
+      );
+    case 'main': {
+      const stale = Date.now() - state.weather.fetchedAt > STALE_AFTER_MS;
+      const backToMain = () => { setGeo('idle'); setState({ ...state, refreshing: false }); };
+      return (
+        <MainScreen
+          weather={state.weather}
+          stale={stale}
+          refreshing={state.refreshing}
+          onRefresh={() => refresh(state.weather.place, state.weather)}
+          onPlaceClick={() => openSearch(backToMain)}
+        />
+      );
+    }
+  }
 }
-
-export default App;
