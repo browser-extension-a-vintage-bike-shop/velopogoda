@@ -19,7 +19,8 @@ export function MainScreen({ weather, stale, refreshing, onRefresh, onPlaceClick
   const desc = themeId === 'wind' && [0, 1, 2, 3].includes(now.code ?? -1) ? 'Сильний вітер' : describe(now.code);
   const deco = themeId === 'rain' ? 'drop' : themeId === 'snow' ? 'snow' : themeId === 'wind' ? 'wind' : null;
   const fogVisibility = themeId === 'fog' ? hours[0]?.visibility ?? null : null;
-  const abroad = !!weather.place.countryCode && weather.place.countryCode !== 'UA';
+  const abroad =
+		(!!weather.place.countryCode && weather.place.countryCode)
   const updated = abroad
     ? `Оновлено о ${clockAt(weather.fetchedAt, weather.utcOffsetSeconds ?? 0)} за місцевим часом`
     : `Оновлено о ${clock(weather.fetchedAt)}`;
