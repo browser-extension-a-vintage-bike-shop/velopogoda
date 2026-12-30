@@ -27,7 +27,7 @@ button, input, select { font-family: inherit; }
 .h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
 .h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; margin: 0; }
 .h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
-.logo { font-size: 14px; font-weight: 600; }
+.logo { font-size: 14px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
 .body-l { font-size: 13px; font-weight: 500; line-height: 1.4; }
 .body-m { font-size: 12px; font-weight: 400; line-height: 1.45; margin: 0; }
 .body-s { font-size: 11px; font-weight: 400; line-height: 1.4; }
@@ -44,9 +44,12 @@ button, input, select { font-family: inherit; }
 .grow { flex-grow: 1; }
 .stack-2 { display: flex; flex-direction: column; gap: 2px; }
 
-.header { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
-.place-btn { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px 0 14px; border: 0; border-radius: 20px; background: var(--tile); color: var(--ink); cursor: pointer; text-align: left; }
-.place-btn__text { display: flex; flex-direction: column; line-height: 1.15; }
+.header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; }
+.place-btn { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px 0 14px; border: 0; border-radius: 20px; background: var(--tile); color: var(--ink); cursor: pointer; text-align: left; flex: 0 1 auto; min-width: 0; max-width: 210px; }
+.place-btn svg { flex-shrink: 0; }
+.place-btn__text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+/* Довга назва міста (Білгород-Дністровський) → один рядок з «…», не налазить на логотип */
+.place-btn__text > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .tile { background: var(--tile); border-radius: var(--radius-tile); padding: 14px; }
 .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
