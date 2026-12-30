@@ -72,9 +72,9 @@ const FREEZING = [56, 57, 66, 67]
 const RAIN = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99]
 const FOG = [45, 48]
 
-export function describe(code: number | null): string {
+export function describe(code: number | null, isDay = true): string {
 	if (code === null) return '—'
-	if (code === 0) return 'Сонячно'
+	if (code === 0) return isDay ? 'Сонячно' : 'Ясно'
 	if (code === 1) return 'Переважно ясно'
 	if (code === 2) return 'Мінлива хмарність'
 	if (code === 3) return 'Хмарно'
@@ -103,28 +103,26 @@ export function pickTheme(w: Weather): ThemeId {
 		(temp !== null && temp >= -2 && temp <= 2 && wet)
 	)
 		return 'snow'
-	if (
-		(code !== null && RAIN.includes(code)) ||
-		(precip ?? 0) >= 0.5 ||
-		(h?.precipProb ?? 0) >= 60
-	)
+	if ((code !== null && RAIN.includes(code)) || (precip ?? 0) >= 0.5)
 		return 'rain'
 	if ((gusts ?? 0) >= 12) return 'wind'
 	if (
-		(code !== null && FOG.includes(code)) ||
-		(h?.visibility ?? Infinity) < 1000
+		(code !== null && FOG.includes(code)) 
 	)
 		return 'fog'
 	if (code === 2 || code === 3) return 'cloudy'
 	return 'sunny'
 }
 
-export const ICON_FOR: Record<ThemeId, IconName> = {
-	sunny: 'sun',
-	cloudy: 'cloud',
-	fog: 'fog',
-	rain: 'rain',
-	wind: 'wind',
-	snow: 'snow',
-	default: 'cloud',
+/** Іконка за тим самим кодом, що й назва в describe() */
+export function iconFor(
+	code: number | null,
+	gusts: number | null = null,
+): IconName {
+	if (code === null) return 'cloud'
+	if (SNOW.includes(code) || FREEZING.includes(code)) return 'snow'
+	if (RAIN.includes(code)) return 'rain'
+	if (FOG.includes(code)) return 'fog'
+	if ((gusts ?? 0) >= 12) return 'wind'
+	return code <= 1 ? 'sun' : 'cloud'
 }

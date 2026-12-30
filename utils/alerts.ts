@@ -105,12 +105,18 @@ export function buildAlerts(w: Weather): Alert[] {
 
 	// Туман: видимість < 1 км
 	const foggy = hrs.map((h) => h.visibility !== null && h.visibility < 1000)
-	if (foggy.includes(true)) {
-		const lastFog = foggy.lastIndexOf(true)
+	const fogStart = foggy.indexOf(true)
+
+	if (fogStart >= 0) {
+		let fogEnd = fogStart
+		while (fogEnd + 1 < foggy.length && foggy[fogEnd + 1]) fogEnd++
+
+		const from = fogStart === 0 ? '' : `з ${hourOf(hrs[fogStart]!.time)} `
+
 		out.push({
 			kind: 'warn',
 			title: 'Погана видимість, увімкніть фари',
-			text: `Видимість менше 1 км до ${nextHour(hrs[lastFog]!.time)}`,
+			text: `Видимість менше 1 км ${from}до ${nextHour(hrs[fogEnd]!.time)}`,
 		})
 	}
 
