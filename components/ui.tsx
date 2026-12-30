@@ -6,6 +6,7 @@ import { shortRegion } from '../utils/geocoding';
 
 /** Підпис під назвою місця: область, а для столиці чи закордону — країна */
 function placeSubtitle(place: Place) {
+  if (place.unresolved) return 'За геолокацією';
   if (place.countryCode && place.countryCode !== 'UA') return place.country;
   const region = shortRegion(place.region);
   return !region || region === `м. ${place.name}` ? place.country || 'Україна' : region;
