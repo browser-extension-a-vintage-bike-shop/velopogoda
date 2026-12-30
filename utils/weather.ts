@@ -10,6 +10,8 @@ export type Place = {
 	countryCode?: string
 	latitude: number
 	longitude: number
+	/** Назву за координатами не вдалося визначити (немає мережі) — спробуємо ще раз пізніше */
+	unresolved?: boolean
 }
 
 export type Hour = {

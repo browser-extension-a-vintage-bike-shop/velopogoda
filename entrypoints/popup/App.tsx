@@ -35,6 +35,17 @@ export default function App() {
     if (cached) setState({ screen: 'main', weather: cached, refreshing: true });
     else setState({ screen: 'loading', place });
 
+    // Назва місця не визначилась (геолокація без мережі) → пробуємо ще раз
+    if (place.unresolved) {
+      const named = await reverseGeocode(place.latitude, place.longitude, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      if (!named.unresolved) {
+        place = named;
+        await savePlace(named);
+        await pushRecent(named, RECENT_LIMIT);
+      }
+    }
+
     try {
       const fresh = await fetchWeatherWithRetry(place, ctrl.signal);
       if (ctrl.signal.aborted) return;
@@ -53,7 +64,7 @@ export default function App() {
     await pushRecent(place, RECENT_LIMIT);
     setGeo('idle');
     const cached = await loadCachedWeather();
-    const usable = cached && samePlace(cached.place, place) && Date.now() - cached.fetchedAt < REFRESH_AFTER_MS ? cached : null;
+    const usable = cached && !place.unresolved && samePlace(cached.place, place) && Date.now() - cached.fetchedAt < REFRESH_AFTER_MS ? cached : null;
     if (usable) setState({ screen: 'main', weather: usable, refreshing: false });
     else refresh(place, null);
   }, [refresh]);
@@ -82,7 +93,7 @@ export default function App() {
       if (!place) { setState({ screen: 'onboarding' }); return; } // перше відкриття
       const cached = await loadCachedWeather();
       const usable = cached && samePlace(cached.place, place) ? cached : null;
-      if (usable && Date.now() - usable.fetchedAt < REFRESH_AFTER_MS) {
+      if (usable && !place.unresolved && Date.now() - usable.fetchedAt < REFRESH_AFTER_MS) {
         setState({ screen: 'main', weather: usable, refreshing: false });
       } else {
         refresh(place, usable);

@@ -119,6 +119,7 @@ export async function reverseGeocode(
 		country: '',
 		latitude,
 		longitude,
+		unresolved: true,
 	}
 	try {
 		const url = new URL(
