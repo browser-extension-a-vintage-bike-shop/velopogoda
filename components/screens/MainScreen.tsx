@@ -98,7 +98,10 @@ export function MainScreen({
 			>
 				<div className={`hero ${themeId === 'snow' ? 'hero--outlined' : ''}`}>
 					{deco && (
-						<span className='hero__deco' aria-hidden='true'>
+						<span
+							className={`hero__deco hero__deco--${deco}`}
+							aria-hidden='true'
+						>
 							<Icon name={deco} size={16} />
 							<Icon name={deco} size={12} />
 							<Icon name={deco} size={14} />
@@ -117,14 +120,14 @@ export function MainScreen({
 				</div>
 
 				<Tile className='stat'>
-					<span className='body-s muted stat__label'>
+					<span className={`body-s muted stat__label`}>
 						<Icon name='wind' size={14} />
 						Вітер
 					</span>
 					<span className='h3'>{ms(now.wind)}</span>
 				</Tile>
 				<Tile className='stat'>
-					<span className='body-s muted stat__label'>
+					<span className={`body-s muted stat__label`}>
 						<Icon name='drop' size={14} />
 						Опади
 					</span>
